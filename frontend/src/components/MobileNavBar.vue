@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { refreshArxivUnread, getCachedArxivUnread, clearArxivUnread, markArxivFeedViewed, ARXIV_UNREAD_EVENT } from '../utils/arxivUnread'
 import { useResourceUnread, RESOURCE_UNREAD_EVENT } from '../composables/resourceUnread'
+import { isDemoMode } from '../mock/isDemo'
 
 const route = useRoute()
 const unreadArxivCount = ref(0)
@@ -69,7 +70,9 @@ const navItems = [
   { to: '/', label: '工作台', icon: 'workbench', exact: true },
   { to: '/arxiv', label: '文献推荐', icon: 'feed-paper' },
   { to: '/seminars', label: '学术日程', icon: 'schedule' },
-  { to: '/mailbox', label: '学术邮箱', icon: 'envelope' },
+  isDemoMode()
+    ? { to: '/mailbox', label: '学术邮箱', icon: 'envelope' }
+    : { to: '/library', label: '文献库', icon: 'paper-library' },
   { to: '/resources', label: '资料库', icon: 'resource-db' },
 ]
 

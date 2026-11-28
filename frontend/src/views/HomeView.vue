@@ -25,6 +25,7 @@ import { DEMO_FROZEN_TIME_MS } from '../utils/schedule'
 
 const router = useRouter()
 const { siteConfig } = useSiteConfig()
+const showExtras = isDemoMode()
 const isMidAutumn = computed(() => isMidAutumnFestival())
 const isNationalDay = computed(() => isNationalDayHoliday())
 const weatherLocation = computed(() => siteConfig.institution ? siteConfig.institution : '学术园区')
@@ -200,24 +201,7 @@ function handleArxivUnreadState(e) {
   hasDirectArxiv.value = Boolean(summary.hasDirect)
 }
 
-onMounted(() => {
-  load()
-  syncHomeGridLayoutFromCloud()
-  const initialArxiv = getCachedArxivUnread()
-  unreadArxivCount.value = initialArxiv.unreadCount
-  hasDirectArxiv.value = initialArxiv.hasDirect
-  window.addEventListener(ARXIV_UNREAD_EVENT, handleArxivUnreadState)
-  refreshArxivUnread().then(s => {
-    unreadArxivCount.value = s.unreadCount
-    hasDirectArxiv.value = s.hasDirect
-  })
-
-  mailboxApi.getEmails({ refresh: false })
-    .then(res => {
-      if (Array.isArray(res)) mailboxEmails.value = res
-    })
-    .catch(() => {})
-
+function loadWeather() {
   const weatherCtrl = new AbortController()
   const weatherTimeout = setTimeout(() => weatherCtrl.abort(), 2500)
   fetch('https://api.open-meteo.com/v1/forecast?latitude=32.12&longitude=118.96&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&hourly=temperature_2m,weather_code,precipitation_probability&forecast_days=4&timezone=Asia%2FShanghai', { signal: weatherCtrl.signal })
@@ -300,6 +284,27 @@ onMounted(() => {
       }
     })
     .finally(() => clearTimeout(weatherTimeout))
+}
+
+onMounted(() => {
+  load()
+  syncHomeGridLayoutFromCloud()
+  const initialArxiv = getCachedArxivUnread()
+  unreadArxivCount.value = initialArxiv.unreadCount
+  hasDirectArxiv.value = initialArxiv.hasDirect
+  window.addEventListener(ARXIV_UNREAD_EVENT, handleArxivUnreadState)
+  refreshArxivUnread().then(s => {
+    unreadArxivCount.value = s.unreadCount
+    hasDirectArxiv.value = s.hasDirect
+  })
+
+  if (showExtras) mailboxApi.getEmails({ refresh: false })
+    .then(res => {
+      if (Array.isArray(res)) mailboxEmails.value = res
+    })
+    .catch(() => {})
+
+  if (showExtras) loadWeather()
   clock = setInterval(() => { now.value = Date.now(); today.value = shanghaiToday() }, 60000)
 
   nextTick(() => {
@@ -593,9 +598,9 @@ const prettyDate = computed(() => new Intl.DateTimeFormat('zh-CN', { year: 'nume
 const count = (key, unit) => state[key] === 'ready' ? `${data[key].length} ${unit}` : state[key] === 'error' ? '暂不可用' : '读取中…'
 const quickLinks = computed(() => [
   { to: '/arxiv', icon: 'file-text', label: '文献推荐', note: '发现值得一起读的论文', count: count('papers', '篇') },
-  { to: '/mailbox', icon: 'envelope', label: '学术邮箱', note: '查收学术邮件与研讨通知', count: 'POP3 / IMAP' },
+  ...(showExtras ? [{ to: '/mailbox', icon: 'envelope', label: '学术邮箱', note: '查收学术邮件与研讨通知', count: 'POP3 / IMAP' }] : []),
   { to: '/library', icon: 'book-open', label: '文献库', note: '让每次讨论留下记录', count: count('library', '篇') },
-  { to: '/resources', icon: 'database', label: '教材与资料', note: '常用专著、讲义与代码', count: count('books', '册') },
+  { to: '/resources', icon: 'database', label: '资源管理', note: '共享资料、设计文件与打印件', count: count('books', '条链接') },
 ])
 const calendarLink = date => ({ path: '/seminars', query: { view: 'week', date } })
 function onDayClick(e, day) {
@@ -1331,6 +1336,7 @@ watch([isCustomLayoutActive, isHomeEditMode], () => {
           <span class="next-bottom">查看组会议程<AppIcon name="right" :size="17" /></span>
         </router-link>
         <section
+          v-if="showExtras"
           class="glass-card weather-card liquid-glass-card"
           data-config='{"button":false}'
           aria-label="天气模块"

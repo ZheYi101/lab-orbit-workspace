@@ -492,6 +492,7 @@ async def create_seminar(
         presenter_name=presenter_name,
         presenter_id=presenter_id,
         topic=req.topic or ("工作汇报（待定）" if presenter_name else "arXiv 文献分享"),
+        research_direction=req.research_direction,
         paper_id=req.paper_id,
         slides_url=req.slides_url,
         notes=req.notes,
@@ -528,7 +529,7 @@ async def update_seminar(
         user_pres_ids = {p.id for p in seminar.presentations if p.presenter_id == current_user.id}
 
         # 1. 检查是否篡改了受保护字段
-        disallowed_fields = {'date', 'time', 'location', 'topic', 'status', 'paper_id', 'notes', 'slides_url', 'presenter_name', 'presenter_id'}
+        disallowed_fields = {'date', 'time', 'location', 'topic', 'research_direction', 'status', 'paper_id', 'notes', 'slides_url', 'presenter_name', 'presenter_id'}
         if is_main_presenter:
             disallowed_fields.discard('time')
         for f in disallowed_fields:

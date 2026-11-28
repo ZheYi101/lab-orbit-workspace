@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .database import engine, Base
-from .routers import auth, arxiv, seminar, resources, library, talks, files, personal, account, mailbox, notices, system, schedule_imports
+from .routers import auth, arxiv, seminar, resources, library, talks, files, personal, account, mailbox, notices, system, schedule_imports, resource_files
 from .seed import init_db
 
 from fastapi.middleware.gzip import GZipMiddleware
@@ -49,6 +49,7 @@ app.include_router(auth.router)
 app.include_router(arxiv.router)
 app.include_router(seminar.router)
 app.include_router(resources.router)
+app.include_router(resource_files.router)
 app.include_router(library.router)
 app.include_router(talks.router)
 app.include_router(files.router)

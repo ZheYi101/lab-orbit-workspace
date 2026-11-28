@@ -731,6 +731,10 @@ app.post('', seminarManagerMiddleware, async (c) => {
   const location = (body.location || '物理楼研讨室 / 腾讯会议').trim();
   const presenter_name = (body.presenter_name || '').trim();
   const topic = (body.topic || '').trim();
+  const researchDirection = body.research_direction ?? null;
+  if (researchDirection !== null && !['fsglove', 'electromechanical'].includes(researchDirection)) {
+    return c.json({ detail: '研究方向无效' }, 422);
+  }
   const notes = body.notes || '';
   const slides_url = body.slides_url || '';
   const status = body.status || 'upcoming';
@@ -749,9 +753,9 @@ app.post('', seminarManagerMiddleware, async (c) => {
   const paper_id = null;
 
   const res = await c.env.DB.prepare(
-    `INSERT INTO seminar_schedules (date, time, location, presenter_id, presenter_name, topic, paper_id, slides_url, notes, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
-  ).bind(date, time, location, presenter_id, presenter_name, topic, paper_id, slides_url, notes, status).run();
+    `INSERT INTO seminar_schedules (date, time, location, presenter_id, presenter_name, topic, paper_id, slides_url, notes, status, research_direction, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+  ).bind(date, time, location, presenter_id, presenter_name, topic, paper_id, slides_url, notes, status, researchDirection).run();
 
   const newId = res.meta.last_row_id as number;
 
@@ -812,6 +816,13 @@ app.put('/:id', async (c) => {
   const location = body.location !== undefined ? body.location.trim() : existing.location;
   const presenter_name = body.presenter_name !== undefined ? body.presenter_name.trim() : existing.presenter_name;
   const topic = body.topic !== undefined ? body.topic.trim() : existing.topic;
+  const researchDirection = body.research_direction !== undefined ? body.research_direction : (existing.research_direction ?? null);
+  if (researchDirection !== null && !['fsglove', 'electromechanical'].includes(researchDirection)) {
+    return c.json({ detail: '研究方向无效' }, 422);
+  }
+  if (!isManager && researchDirection !== (existing.research_direction ?? null)) {
+    return c.json({ detail: '当前账号没有修改研究方向的权限' }, 403);
+  }
   const notes = body.notes !== undefined ? body.notes : existing.notes;
   const slides_url = body.slides_url !== undefined ? body.slides_url : existing.slides_url;
   const status = body.status !== undefined ? body.status : existing.status;
@@ -828,9 +839,9 @@ app.put('/:id', async (c) => {
 
   await c.env.DB.prepare(
     `UPDATE seminar_schedules 
-     SET date = ?, time = ?, location = ?, presenter_id = ?, presenter_name = ?, topic = ?, paper_id = ?, slides_url = ?, notes = ?, status = ?, abstract = ?
+     SET date = ?, time = ?, location = ?, presenter_id = ?, presenter_name = ?, topic = ?, paper_id = ?, slides_url = ?, notes = ?, status = ?, abstract = ?, research_direction = ?
      WHERE id = ?`
-  ).bind(date, time, location, presenter_id, presenter_name, topic, paper_id, slides_url, notes, status, abstract, id).run();
+  ).bind(date, time, location, presenter_id, presenter_name, topic, paper_id, slides_url, notes, status, abstract, researchDirection, id).run();
 
   if (Array.isArray(body.presentations)) {
     const { results: oldPres } = await c.env.DB.prepare(

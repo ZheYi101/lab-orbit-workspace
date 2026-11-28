@@ -19,6 +19,9 @@ import {
 import { isAiGeneratingGlobally } from '../composables/useAiAssistantState'
 import { useSiteConfig } from '../composables/useSiteConfig'
 import { useTutorial } from '../composables/useTutorial'
+import { isDemoMode } from '../mock/isDemo'
+
+const showExtras = isDemoMode()
 
 const { siteConfig } = useSiteConfig()
 const { showTutorial, currentSubStep } = useTutorial()
@@ -166,10 +169,10 @@ watch(() => route.fullPath, () => {
 
 const items = [
   { to: '/', label: '工作台', icon: 'workbench' },
-  { to: '/notices', label: '重要通知', icon: 'bell' },
+  ...(showExtras ? [{ to: '/notices', label: '重要通知', icon: 'bell' }] : []),
   { to: '/arxiv', label: '文献推荐', icon: 'feed-paper' },
   { to: '/seminars', label: '学术日程', icon: 'schedule' },
-  { to: '/mailbox', label: '学术邮箱', icon: 'envelope' },
+  ...(showExtras ? [{ to: '/mailbox', label: '学术邮箱', icon: 'envelope' }] : []),
   { to: '/library', label: '文献库', icon: 'paper-library' },
   { to: '/resources', label: '资料库', icon: 'resource-db' },
 ]
@@ -426,6 +429,7 @@ function logout() {
         </router-link>
 
         <button
+          v-if="showExtras"
           class="sidebar-tool iso-pro"
           :aria-label="user?.role === 'admin' ? '反馈管理' : '我的反馈'"
           @click="openFeedback"
@@ -441,6 +445,7 @@ function logout() {
 
         <!-- AI 助手大模型对话按钮 -->
         <router-link
+          v-if="showExtras"
           id="tour-nav-assistant"
           to="/assistant"
           class="sidebar-tool iso-pro"

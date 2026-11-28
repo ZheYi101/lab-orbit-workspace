@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS seminar_schedules (
     presenter_id INTEGER REFERENCES users(id),
     presenter_name VARCHAR(50) NOT NULL,
     topic VARCHAR(255) NOT NULL,
+    research_direction VARCHAR(20),
     paper_id INTEGER REFERENCES arxiv_papers(id),
     slides_url VARCHAR(255),
     notes TEXT,
@@ -344,3 +345,15 @@ CREATE INDEX IF NOT EXISTS idx_notice_ratings_notice ON notice_ratings(notice_id
 CREATE INDEX IF NOT EXISTS idx_notice_ratings_user ON notice_ratings(user_id);
 
 
+-- Resource file explorer. File bytes are stored in the private R2 bucket.
+CREATE TABLE IF NOT EXISTS resource_entries (
+    id INTEGER PRIMARY KEY,
+    parent_id INTEGER REFERENCES resource_entries(id),
+    kind TEXT NOT NULL CHECK (kind IN ('folder', 'file')),
+    name TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    object_key TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_resource_entries_parent_id ON resource_entries(parent_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_resource_entry_sibling ON resource_entries(COALESCE(parent_id, 0), name);

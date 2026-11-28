@@ -26,12 +26,17 @@ const isAssistant = computed(() => route.path === '/assistant')
 const isDemo = computed(() => isDemoMode())
 const isExcludedRoute = computed(() => ['/setup', '/login', '/quick-share'].includes(route.path))
 
-const isPinned = ref(localStorage.getItem('sidebar_pinned') === 'true')
+function isSidebarPinned() {
+  const preference = localStorage.getItem('sidebar_pinned')
+  return preference === null ? !isDemoMode() : preference === 'true'
+}
+const isPinned = ref(isSidebarPinned())
 
 const { openTutorial, closeTutorial } = useTutorial()
 let hasCheckedTutorial = false
 
 async function checkTutorialEligibility() {
+  if (!isDemoMode()) return
   const token = localStorage.getItem('labhub_token')
   if (!token || route.path === '/setup' || route.path === '/login' || route.path === '/quick-share') return
 
@@ -46,7 +51,7 @@ async function checkTutorialEligibility() {
 }
 
 watch(() => route.path, (to, from) => {
-  isPinned.value = localStorage.getItem('sidebar_pinned') === 'true'
+  isPinned.value = isSidebarPinned()
   if (to === '/setup' || to === '/login' || to === '/quick-share') {
     closeTutorial()
   } else {
@@ -79,7 +84,7 @@ function onUpdatePinned(val) {
     </main>
     <MobileNavBar v-if="showNavbar" />
     <FeedbackHost />
-    <NoticeScanBanner />
+    <NoticeScanBanner v-if="isDemo" />
     <SystemTutorialModal />
     <DemoModeBanner v-if="isDemo && !isExcludedRoute" />
     <div v-if="isDemo && !isExcludedRoute" class="demo-watermark-overlay" aria-hidden="true"></div>

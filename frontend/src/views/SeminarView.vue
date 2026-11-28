@@ -25,10 +25,12 @@ import LoadingState from '../components/LoadingState.vue'
 import SlidingSegmented from '../components/SlidingSegmented.vue'
 import ThinHoundCheckbox from '../components/ThinHoundCheckbox.vue'
 import { confirmAction, notify } from '../composables/feedback'
-import { addDays, dateString, effectiveSeminarStatus, filterSeminars, findConflicts, isSeminarCompleted, monday, moveDraft, nextSeminar, parseDate, previewSeminars, railDates, reconcileChanges, seminarIcs, shanghaiToday, sortSeminars, statusLabel } from '../utils/schedule'
+import { isDemoMode } from '../mock/isDemo'
+import { addDays, dateString, effectiveSeminarStatus, filterSeminars, findConflicts, isSeminarCompleted, monday, moveDraft, nextSeminar, parseDate, previewSeminars, railDates, reconcileChanges, researchDirections, researchDirectionLabel, seminarIcs, shanghaiToday, sortSeminars, statusLabel } from '../utils/schedule'
 
 gsap.registerPlugin(Flip, Draggable)
 
+const showExtras = isDemoMode()
 const route = useRoute()
 const router = useRouter()
 const members = ref([]), currentUser = ref(null), showImport = ref(false), abstractItem = ref(null), abstractText = ref(''), abstractTopic = ref(''), abstractError = ref('')
@@ -687,8 +689,12 @@ watch(
   { immediate: true }
 )
 
-function emptyForm() { return { date: addDays(shanghaiToday(), 7), time: '14:30', location: '', presenter_name: '', presenter_id: null, topic: '', slides_url: '', notes: '', presentations: [] } }
+function emptyForm() { return { date: addDays(shanghaiToday(), 7), time: '14:30', location: '', presenter_name: '', presenter_id: null, topic: '', research_direction: null, slides_url: '', notes: '', presentations: [] } }
 const form = ref(emptyForm())
+const directionFilter = ref('')
+const visibleSeminars = computed(() => directionFilter.value
+  ? seminars.value.filter(item => item.research_direction === directionFilter.value)
+  : seminars.value)
 const presenters = computed(() => [...new Set(seminars.value.map(item => item.presenter_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN')))
 const filtered = computed(() => filterSeminars(seminars.value, statusFilter.value, presenterFilter.value))
 const staged = computed(() => previewSeminars(filtered.value, drafts.value))
@@ -816,6 +822,7 @@ function openEdit(item) {
     presenter_name: item.presenter_name || '',
     presenter_id: matchedPresenterId,
     topic: item.topic,
+    research_direction: item.research_direction || null,
     slides_url: item.slides_url || '',
     notes: item.notes || '',
     presentations: (item.presentations || []).map(p => {
@@ -892,6 +899,7 @@ async function saveSeminar() {
       presenter_name: hasPresenter ? form.value.presenter_name.trim() : '',
       presenter_id: hasPresenter ? form.value.presenter_id : null,
       topic: form.value.topic?.trim() || (hasPresenter ? '工作汇报（待定）' : 'arXiv 文献分享'),
+      research_direction: form.value.research_direction,
       slides_url: form.value.slides_url || '',
       notes: form.value.notes || '',
       presentations: validPresentations
@@ -1146,7 +1154,7 @@ onBeforeRouteLeave(async () => !draftList.value.length || await confirmAction('�
         <button v-if="currentUser?.role === 'admin'" class="button secondary" @click="openAssociationModal">
           <AppIcon name="user" />人员关联检测
         </button>
-        <button v-if="currentUser?.role === 'admin'" class="button secondary" @click="openSeminarNoticeModal">
+        <button v-if="showExtras && currentUser?.role === 'admin'" class="button secondary" @click="openSeminarNoticeModal">
           <AppIcon name="envelope" />发送组会通知
         </button>
         <button v-if="currentUser?.role === 'admin'" class="button secondary" @click="openSettings">
@@ -1158,7 +1166,7 @@ onBeforeRouteLeave(async () => !draftList.value.length || await confirmAction('�
         <button v-if="canManageSeminars" class="button secondary" @click="showImport = true">
           导入组会排期
         </button>
-        <button v-if="canManageSeminars" class="button secondary" @click="talkManager.open()">
+        <button v-if="showExtras && canManageSeminars" class="button secondary" @click="talkManager.open()">
           <AppIcon name="envelope" />导入报告邮件
         </button>
         <button v-if="canManageSeminars" class="button secondary" @click="talkManager.open({ event_type: 'conference' })">
@@ -1214,11 +1222,18 @@ onBeforeRouteLeave(async () => !draftList.value.length || await confirmAction('�
           学术会议
         </button>
       </SlidingSegmented>
+      <label v-if="!adjustmentMode && viewMode !== 'conferences'" class="presenter-select schedule-direction-filter">
+        研究方向
+        <select v-model="directionFilter">
+          <option value="">全部安排</option>
+          <option v-for="(label, value) in researchDirections" :key="value" :value="value">{{ label }}</option>
+        </select>
+      </label>
       <ScheduleOverview
         v-if="!adjustmentMode && (viewMode === 'timeline' || viewMode === 'week')"
         :mode="viewMode"
-        :seminars="seminars"
-        :talks="talks"
+        :seminars="visibleSeminars"
+        :talks="directionFilter ? [] : talks"
         :focus-date="focusDate"
         :can-manage="canManageSeminars"
         :target-seminar-id="targetSeminarId"
@@ -1252,6 +1267,9 @@ onBeforeRouteLeave(async () => !draftList.value.length || await confirmAction('�
         <div class="detail-meta">
           <span class="badge cyan"><AppIcon name="calendar" :size="14" />{{ selectedItem.date }}</span>
           <span class="badge"><AppIcon name="clock" :size="14" />{{ selectedItem.time }}</span>
+          <span v-if="researchDirectionLabel(selectedItem.research_direction)" class="badge">
+            {{ researchDirectionLabel(selectedItem.research_direction) }}
+          </span>
           <span :class="['badge', isSeminarCompleted(selectedItem) ? 'success' : 'cyan']">{{ statusLabel(selectedItem) }}</span>
         </div>
         <div class="detail-block topic-detail-block">
@@ -1457,6 +1475,12 @@ onBeforeRouteLeave(async () => !draftList.value.length || await confirmAction('�
           placeholder="留空默认为工作汇报（待定）"
           clearable
         />
+        <label>研究方向
+          <select v-model="form.research_direction" :disabled="!canManageSeminars">
+            <option :value="null">未分类</option>
+            <option v-for="(label, value) in researchDirections" :key="value" :value="value">{{ label }}</option>
+          </select>
+        </label>
         <FileField v-model="form.slides_url" label="主讲 Slides（可选）" @busy="uploadCount += $event ? 1 : -1" />
         <section class="presentations-form">
           <div class="presentation-heading">
@@ -1947,6 +1971,14 @@ onBeforeRouteLeave(async () => !draftList.value.length || await confirmAction('�
 </template>
 
 <style scoped>
+.schedule-direction-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--muted);
+}
+.schedule-direction-filter select { width: auto; }
 .smart-paste-btn {
   font-weight: 500;
 }

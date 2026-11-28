@@ -1,10 +1,12 @@
 import { Hono } from 'hono';
 import { Env, UserRow } from '../types';
 import { authMiddleware, adminOnlyMiddleware } from '../middleware/auth';
+import resourceFiles from './resourceFiles';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: UserRow } }>();
 
 app.use('*', authMiddleware);
+app.route('/files', resourceFiles);
 
 const DEFAULT_CATEGORIES = [
   { id: 1, name: '教材', is_default: true },

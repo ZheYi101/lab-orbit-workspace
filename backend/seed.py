@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from .database import Base, SessionLocal, engine
-from .models import ArxivPaper, InviteCode, PaperReadMark, ResourceBook, SeminarSchedule, User
+from .models import ArxivPaper, InviteCode, PaperReadMark, ResourceBook, SeminarSchedule, SystemSetting, User
 
 from .auth import get_password_hash
 
@@ -307,9 +307,10 @@ def init_db():
     db: Session = SessionLocal()
 
     try:
-        # 如果已经存在用户，只补充种子邀请码后返回
         if db.query(User).first():
-            _seed_default_invite_codes(db)
+            setup = db.get(SystemSetting, "is_initialized")
+            if not setup or setup.value != "true":
+                _seed_default_invite_codes(db)
             return
 
         # 仅当显式声明 SEED_DEMO_DATA=1 时才灌入测试模拟数据（用于无服务静态或纯测试环境）

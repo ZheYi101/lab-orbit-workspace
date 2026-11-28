@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 
+const demoOnlyRoutes = new Set(['/notices', '/mailbox', '/assistant', '/feedback', '/admin/feedback'])
+
 const routes = [
   { path: '/feedback', component: () => import('../views/FeedbackView.vue'), meta: { requiresAuth: true } },
   { path: '/account', component: () => import('../views/AccountView.vue'), meta: { requiresAuth: true } },
@@ -94,6 +96,8 @@ router.beforeEach(async (to, from, next) => {
 
   if (isDemoMode()) {
     initDemoAuth()
+  } else if (demoOnlyRoutes.has(to.path)) {
+    return next({ path: '/', replace: true })
   }
 
   const { siteConfig, fetchSiteStatus } = useSiteConfig()

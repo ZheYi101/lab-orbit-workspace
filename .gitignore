@@ -71,3 +71,6 @@ htmlcov/
 scratch/
 *.mp4
 
+
+# Local session key and runtime settings
+.local/

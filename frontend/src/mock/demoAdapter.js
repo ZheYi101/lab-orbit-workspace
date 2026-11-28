@@ -19,6 +19,7 @@ import {
   DEMO_FEEDBACK_ITEMS,
   DEMO_FAVORITES
 } from './demoData'
+import { demoResourceFiles, resetDemoResourceFiles } from './resourceFiles'
 
 const DEMO_TODAY = DEMO_BASE_DATE_STR || '2026-09-10'
 
@@ -87,8 +88,9 @@ export function initDemoStorage(force = false) {
   }
 }
 
-export function resetDemoStorage() {
+export async function resetDemoStorage() {
   initDemoStorage(true)
+  await resetDemoResourceFiles().catch(error => console.warn('Demo file storage could not be reset:', error))
   localStorage.setItem('labhub_user', JSON.stringify(DEMO_MEMBERS[0]))
   localStorage.setItem('labhub_token', 'demo_jwt_token_laborbit_experience')
   window.location.reload()
@@ -310,6 +312,7 @@ export async function demoAxiosAdapter(config) {
         presenter_name: body.presenter_name || cur.name,
         presenter_id: body.presenter_id || cur.id,
         topic: body.topic || '新排期研讨',
+        research_direction: body.research_direction ?? null,
         abstract: body.abstract || '',
         slides_url: body.slides_url || '',
         status: 'upcoming',
@@ -593,6 +596,10 @@ export async function demoAxiosAdapter(config) {
   }
 
   // 7. 学术资源与资料库 (Resources Hub & Books)
+  if (cleanUrl === '/api/resources/files' || cleanUrl.startsWith('/api/resources/files/')) {
+    return demoResourceFiles({ config, url: cleanUrl, method, body, parent: getParam('parent_id'), respond })
+  }
+
   if (cleanUrl.startsWith('/api/resources')) {
     let categories = getStored(STORAGE_KEYS.RESOURCES_CATEGORIES, DEMO_RESOURCES_CATEGORIES)
     let books = getStored(STORAGE_KEYS.BOOKS, DEMO_BOOKS)

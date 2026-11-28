@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 from ..database import get_db
-from ..models import User, InviteCode
+from ..models import User, InviteCode, SystemSetting
 from ..schemas import Token, UserLogin, UserOut, UserRegister
 from ..services.reminders import auto_associate_user
 from ..auth import (
@@ -157,10 +157,12 @@ def toggle_invite_code(
 
 @router.post("/register", response_model=Token)
 def register(user_in: UserRegister, db: Session = Depends(get_db)):
-    # 校验组内邀请码：检查数据库激活的码与 fallback 集合
     code_input = user_in.invite_code.strip()
-    db_active_codes = db.query(InviteCode).filter(InviteCode.is_active == True).all()
-    valid_codes = {c.code for c in db_active_codes} | VALID_INVITE_CODES
+    db_active_codes = db.query(InviteCode).filter(InviteCode.is_active.is_(True)).all()
+    valid_codes = {code.code for code in db_active_codes}
+    setup = db.get(SystemSetting, "is_initialized")
+    if not setup or setup.value != "true":
+        valid_codes |= VALID_INVITE_CODES
 
     if code_input not in valid_codes:
         raise HTTPException(

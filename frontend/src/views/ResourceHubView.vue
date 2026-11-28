@@ -2,10 +2,9 @@
   <main class="resource-shell">
     <section class="resource-heading">
       <div>
-        <p class="eyebrow">资料整合</p>
         <h1>资料整合</h1>
       </div>
-      <button type="button" class="mighty-moose-btn" @click="openCreate">
+      <button v-if="activeTab === 'references'" type="button" class="mighty-moose-btn" @click="openCreate">
         <span class="mighty-moose-text">添加资料</span>
         <span class="mighty-moose-icon">
           <AppIcon name="plus" :size="16" />
@@ -13,6 +12,14 @@
       </button>
     </section>
 
+    <SlidingSegmented class="segmented resource-switcher" role="group" aria-label="资料类型">
+      <button type="button" :class="{ active: activeTab === 'files' }" :aria-pressed="activeTab === 'files'" @click="activeTab = 'files'">文件</button>
+      <button type="button" :class="{ active: activeTab === 'references' }" :aria-pressed="activeTab === 'references'" @click="activeTab = 'references'">教材与链接</button>
+    </SlidingSegmented>
+
+    <ResourceFileExplorer v-show="activeTab === 'files'" />
+
+    <div v-show="activeTab === 'references'">
     <!-- 分类与检索栏 -->
     <section class="category-bar">
       <div class="category-buttons">
@@ -274,6 +281,7 @@
         </div>
       </article>
     </section>
+    </div>
 
     <!-- 添加/编辑资料对话框 -->
     <BaseDialog 
@@ -485,12 +493,14 @@ import WaveInput from '../components/WaveInput.vue'
 import SmartEmuDelete from '../components/SmartEmuDelete.vue'
 import KindBobcatEdit from '../components/KindBobcatEdit.vue'
 import SlidingSegmented from '../components/SlidingSegmented.vue'
+import ResourceFileExplorer from '../components/ResourceFileExplorer.vue'
 import { confirmAction, notify } from '../composables/feedback'
 import { compareTitle } from '../utils/titleSort'
 
 const { unreadResourceCount, preferredCategory, refresh: refreshUnread, markBookAsViewed, isBookUnread } = useResourceUnread()
 
 const route = useRoute()
+const activeTab = ref(route.query.category || route.query.highlight ? 'references' : 'files')
 const { load: loadFavorites, saved: isFavorite } = useFavorites()
 
 const categoryList = ref([
@@ -795,6 +805,7 @@ onMounted(async () => {
 watch(
   () => route.query,
   async (newQuery) => {
+    if (newQuery.category || newQuery.highlight) activeTab.value = 'references'
     if (newQuery.category && newQuery.category !== selectedCategory.value) {
       selectedCategory.value = String(newQuery.category)
       await loadBooks()
@@ -916,6 +927,11 @@ const handleDeleteCategory = async (name) => {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+}
+
+.resource-switcher {
+  display: inline-flex;
+  margin: 20px 0 16px;
 }
 
 .category-bar {

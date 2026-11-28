@@ -5,6 +5,9 @@ import AppIcon from './AppIcon.vue'
 import UserAvatar from './UserAvatar.vue'
 import { authApi } from '../api/client'
 import { useSiteConfig } from '../composables/useSiteConfig'
+import { isDemoMode } from '../mock/isDemo'
+
+const showExtras = isDemoMode()
 
 const { siteConfig } = useSiteConfig()
 
@@ -132,7 +135,7 @@ function logout() {
               <span>外观与风格</span>
               <AppIcon name="right" :size="16" class="nav-arrow" />
             </button>
-            <button type="button" class="sheet-nav-item" @click="navigateTo(user?.role === 'admin' ? '/admin/feedback' : '/feedback')">
+            <button v-if="showExtras" type="button" class="sheet-nav-item" @click="navigateTo(user?.role === 'admin' ? '/admin/feedback' : '/feedback')">
               <AppIcon name="warning" :size="18" />
               <span>{{ user?.role === 'admin' ? '反馈管理' : '问题与意见反馈' }}</span>
               <AppIcon name="right" :size="16" class="nav-arrow" />

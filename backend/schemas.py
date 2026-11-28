@@ -240,6 +240,9 @@ class ScheduleValidation(BaseModel):
     _safe_slides = field_validator('slides_url', check_fields=False)(safe_link)
 
 
+ResearchDirection = Literal["fsglove", "electromechanical"]
+
+
 class SeminarCreate(ScheduleValidation):
     @field_validator("presenter_name", mode="before")
     @classmethod
@@ -268,6 +271,7 @@ class SeminarCreate(ScheduleValidation):
     presenter_name: str = ""
     presenter_id: Optional[int] = None
     topic: str = "工作汇报（待定）"
+    research_direction: Optional[ResearchDirection] = None
     paper_id: Optional[int] = None
     slides_url: Optional[str] = None
     notes: Optional[str] = None
@@ -291,6 +295,7 @@ class SeminarUpdate(ScheduleValidation):
     presenter_name: Optional[str] = None
     presenter_id: Optional[int] = None
     topic: Optional[str] = None
+    research_direction: Optional[ResearchDirection] = None
     paper_id: Optional[int] = None
     slides_url: Optional[str] = None
     notes: Optional[str] = None
@@ -307,6 +312,7 @@ class SeminarOut(BaseModel):
     presenter_name: str
     presenter_id: Optional[int] = None
     topic: str
+    research_direction: Optional[ResearchDirection] = None
     paper_id: Optional[int] = None
     paper: Optional[ArxivPaperOut] = None
     slides_url: Optional[str] = None

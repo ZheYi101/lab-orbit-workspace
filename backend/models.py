@@ -130,6 +130,7 @@ class SeminarSchedule(Base):
     presenter_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     presenter_name = Column(String(50), nullable=False)
     topic = Column(String(255), nullable=False)
+    research_direction = Column(String(20), nullable=True)
     paper_id = Column(Integer, ForeignKey("arxiv_papers.id"), nullable=True)
     slides_url = Column(String(255), nullable=True)
     notes = Column(Text, nullable=True)

@@ -9,8 +9,11 @@ import BaseDialog from '../components/BaseDialog.vue'
 import ThinHoundCheckbox from '../components/ThinHoundCheckbox.vue'
 import ZoteroCollectionTree from '../components/ZoteroCollectionTree.vue'
 import { notify } from '../composables/feedback'
+import { isDemoMode } from '../mock/isDemo'
 import { useAdminMode, applyViewMode } from '../composables/useAdminMode'
 import { useTutorial } from '../composables/useTutorial'
+
+const showExtras = isDemoMode()
 
 const user = ref(null), loading = ref(true), error = ref(''), busy = ref(false), members = ref([]), permissionBusy = ref(false)
 
@@ -2489,7 +2492,7 @@ async function deleteMember(member) {
       </div>
       <span class="shortcut-arrow">→</span>
     </router-link>
-    <router-link :to="user.role === 'admin' ? '/admin/feedback' : '/feedback'" class="account-shortcut-card">
+    <router-link v-if="showExtras" :to="user.role === 'admin' ? '/admin/feedback' : '/feedback'" class="account-shortcut-card">
       <div class="shortcut-icon-box amber"><AppIcon name="mail" :size="18" /></div>
       <div class="shortcut-info">
         <strong class="shortcut-title">{{ user.role === 'admin' ? '反馈管理' : '问题与意见反馈' }}</strong>
@@ -2497,7 +2500,7 @@ async function deleteMember(member) {
       </div>
       <span class="shortcut-arrow">→</span>
     </router-link>
-    <button type="button" class="account-shortcut-card" style="text-align: left; background: none; border: none; font: inherit; cursor: pointer;" @click="handleLaunchTutorial">
+    <button v-if="showExtras" type="button" class="account-shortcut-card" style="text-align: left; background: none; border: none; font: inherit; cursor: pointer;" @click="handleLaunchTutorial">
       <div class="shortcut-icon-box emerald"><AppIcon name="layout" :size="18" /></div>
       <div class="shortcut-info">
         <strong class="shortcut-title">功能向导</strong>

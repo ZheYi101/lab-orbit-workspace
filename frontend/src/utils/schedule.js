@@ -158,6 +158,20 @@ function foldLine(line) {
   }
   return out
 }
+export const researchDirections = Object.freeze({
+  fsglove: 'FSGlove',
+  electromechanical: '机电',
+})
+
+export function researchDirectionLabel(value) {
+  return Object.hasOwn(researchDirections, value) ? researchDirections[value] : ''
+}
+
+function researchDirectionIcsLine(item) {
+  const label = researchDirectionLabel(item.research_direction)
+  return label ? `研究方向 ${label}\n` : ''
+}
+
 export function seminarIcs(item, now = new Date()) {
   const start = seminarTime(item)
   if (!Number.isFinite(start)) throw new Error('请先修正组会日期与时间，再加入日历。')
@@ -167,7 +181,7 @@ export function seminarIcs(item, now = new Date()) {
     `DTSTART:${utcStamp(new Date(start))}`, `DTEND:${utcStamp(new Date(start + 2 * 3600000))}`,
     `SUMMARY:${escapeIcs(`[组会] ${item.topic} (${item.presenter_name})`)}`,
     `LOCATION:${escapeIcs(item.location)}`,
-    `DESCRIPTION:${escapeIcs(`主讲人: ${item.presenter_name}\n${item.notes || ''}`)}`,
+    `DESCRIPTION:${escapeIcs(`主讲人: ${item.presenter_name}\n${researchDirectionIcsLine(item)}${item.notes || ''}`)}`,
     'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR', '',
   ].map(foldLine).join('\r\n')
 }
@@ -206,6 +220,7 @@ export function weekScheduleIcs(eventsList, calendarName = '课题组周日程',
       if (item.presentations?.length) {
         desc += `arXiv 分享: ${item.presentations.map(p => `${p.presenter_name}${p.arxiv_id ? ` (${p.arxiv_id})` : ''}`).join('、')}\n`
       }
+      desc += researchDirectionIcsLine(item)
       if (item.notes) desc += `备注: ${item.notes}\n`
       if (item.abstract) desc += `摘要:\n${item.abstract}`
     } else if (isConference) {

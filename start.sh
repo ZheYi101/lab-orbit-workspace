@@ -7,7 +7,7 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 cd "$DIR"
 
 PORT="${PORT:-8000}"
-HOST="${HOST:-0.0.0.0}"
+HOST="${APP_HOST:-${HOST:-127.0.0.1}}"
 
 echo "=================================================="
 echo "🚀 启动课题组科研协作平台 (Lab-Hub)..."
@@ -49,6 +49,18 @@ if [ -f "backend/labhub.db" ]; then
 fi
 
 # 4. 启动服务
+if [ -z "${LABHUB_SECRET_KEY:-}" ]; then
+    mkdir -p .local
+    key_file=.local/session-key
+    if [ ! -s "$key_file" ]; then
+        temp_key="$(mktemp .local/session-key.XXXXXX)"
+        python -c 'import secrets; print(secrets.token_urlsafe(48))' > "$temp_key"
+        ln "$temp_key" "$key_file" 2>/dev/null || [ -s "$key_file" ]
+        rm "$temp_key"
+    fi
+    export LABHUB_SECRET_KEY="$(cat "$key_file")"
+fi
+
 echo "=================================================="
 echo "🎉 Lab-Hub 服务准备就绪！"
 echo "🌐 本地直接访问: http://127.0.0.1:${PORT}"
@@ -60,7 +72,4 @@ echo "   - 首位注册用户将自动设为超级管理员并完成课题组全
 echo "=================================================="
 echo ""
 
-APP_HOST="${APP_HOST:-0.0.0.0}"
-APP_PORT="${PORT:-8000}"
-
-exec python3 -c "import uvicorn; uvicorn.run('backend.main:app', host='$APP_HOST', port=int('$APP_PORT'), loop='asyncio')"
+exec python -m uvicorn backend.main:app --host "$HOST" --port "$PORT" --loop asyncio

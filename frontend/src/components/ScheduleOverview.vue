@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { addDays, monday, shanghaiToday, seminarTime, sortSeminars, statusLabel, isSeminarCompleted, effectiveSeminarStatus, getSemester, currentSemester, extractSemesters, weekScheduleIcs, filterScheduleEvents } from '../utils/schedule'
+import { addDays, monday, shanghaiToday, seminarTime, sortSeminars, statusLabel, isSeminarCompleted, effectiveSeminarStatus, getSemester, currentSemester, extractSemesters, weekScheduleIcs, filterScheduleEvents, researchDirectionLabel } from '../utils/schedule'
 import { getHoliday } from '../utils/holidays'
 import { notify } from '../composables/feedback'
 import { renderLatex } from '../utils/latex'
@@ -416,6 +416,9 @@ function doExportCalendar() {
         <time class="mono">{{ item.date }}<small>{{ item.time }}</small></time>
         <div class="history-info">
           <h3>{{ item.topic }}</h3>
+          <span v-if="researchDirectionLabel(item.research_direction)" class="badge">
+            {{ researchDirectionLabel(item.research_direction) }}
+          </span>
           <p>主讲：{{ item.presenter_name }} · arXiv 分享：{{ item.presentations?.map(p => p.presenter_name).join('、') || '暂未安排' }}</p>
         </div>
         <span v-if="dropTargetId === item.id" class="drop-indicator-badge">释放交换排期</span>
@@ -527,6 +530,9 @@ function doExportCalendar() {
                 />
               </div>
               <h3 v-html="renderLatex(item.title)"></h3>
+              <span v-if="researchDirectionLabel(item.research_direction)" class="badge">
+                {{ researchDirectionLabel(item.research_direction) }}
+              </span>
               <p>{{ item.speaker || (item.type === 'conference' ? '主办方/学者待补充' : '报告人待补充') }}</p>
               <p v-if="item.type === 'seminar' && item.presentations?.length" class="event-sharing">arXiv：{{ item.presentations.map(p => p.presenter_name).join('、') }}</p>
               <small v-if="item.location">{{ item.location }}</small>
