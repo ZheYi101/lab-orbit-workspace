@@ -17,7 +17,9 @@ import {
   saveActiveSessionId,
   createDefaultSession,
   clearAllAiSessions,
-  normalizeModelItem,
+  getActiveAiModel,
+  isOpenAiGpt62,
+  reasoningEffortsFor,
   PRESET_PROVIDERS,
   AI_STORAGE_KEY,
   isAiConnectivityPassed,
@@ -125,9 +127,9 @@ watch(isStreaming, (val) => {
 
 // 监听配置弹窗开关状态：打开时重新加载已保存配置，关闭且配置就绪时自动聚焦输入框
 watch(showConfigModal, (isOpen) => {
+  Object.assign(config, loadAiConfig())
+  showApiKey.value = false
   if (isOpen) {
-    const saved = loadAiConfig()
-    Object.assign(config, saved)
     testResult.value = null
   } else if (isConfigured.value) {
     nextTick(() => {
@@ -172,19 +174,7 @@ const currentProviderInfo = computed(() => {
 })
 
 // 当前激活的模型配置
-const activeModel = computed(() => {
-  if (!Array.isArray(config.models) || config.models.length === 0) {
-    return {
-      id: config.model || 'deepseek-chat',
-      name: config.model || 'DeepSeek-V3',
-      contextWindow: 64000,
-      supportsReasoningEffort: false,
-      reasoningEffort: 'off'
-    }
-  }
-  const found = config.models.find(m => m.id === config.model)
-  return found || config.models[0]
-})
+const activeModel = computed(() => getActiveAiModel(config))
 
 // 连通性测试通过状态（响应式引用）
 const connectivityPassed = ref(isAiConnectivityPassed())
@@ -309,7 +299,7 @@ onMounted(() => {
     // 默认设置推理深度为 off 以提供快速响应
     let hasUpdated = false
     config.models.forEach(m => {
-      if (!m.reasoningEffort || m.reasoningEffort === 'high') {
+      if (!isOpenAiGpt62(config, m.id) && (!m.reasoningEffort || m.reasoningEffort === 'high')) {
         m.reasoningEffort = 'off'
         hasUpdated = true
       }
@@ -480,6 +470,9 @@ function enhanceCodeBlocks() {
 
 // 选择预设服务商联动
 function handleProviderChange(providerId) {
+  if (providerId === config.provider) return
+  config.apiKey = ''
+  showApiKey.value = false
   config.provider = providerId
   const found = PRESET_PROVIDERS.find(p => p.id === providerId)
   if (found) {
@@ -1343,7 +1336,7 @@ async function handleClearChat() {
               <span class="effort-caption">推理深度:</span>
               <div class="effort-button-group">
                 <button
-                  v-for="lvl in ['off', 'low', 'high', 'max']"
+                  v-for="lvl in reasoningEffortsFor(config, activeModel.id)"
                   :key="lvl"
                   type="button"
                   class="effort-btn"
@@ -1839,7 +1832,7 @@ async function handleClearChat() {
           </div>
 
           <!-- 温度参数 (Temperature) -->
-          <div class="form-group">
+          <div v-if="!isOpenAiGpt62(config, activeModel.id)" class="form-group">
             <label class="form-label">
               <span>创造度 / 温度 (Temperature): {{ config.temperature }}</span>
               <span class="field-subnote">较低更严谨精准，较高更具发散创造力</span>

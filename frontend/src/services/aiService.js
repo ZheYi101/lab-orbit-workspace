@@ -160,23 +160,23 @@ export const PRESET_PROVIDERS = [
     name: 'OpenAI (官方)',
     baseUrl: 'https://api.openai.com/v1',
     noApiKey: false,
-    defaultModel: 'gpt-4o-mini',
+    defaultModel: 'gpt-6.2-sol',
     models: [
       {
-        id: 'gpt-4o',
-        name: 'GPT-4o (全能旗舰)',
-        contextWindow: 128000,
-        supportsReasoningEffort: false,
+        id: 'gpt-6.2-sol',
+        name: 'GPT-6.2 Sol',
+        contextWindow: 1050000,
+        supportsReasoningEffort: true,
         supportsVision: true,
-        reasoningEffort: 'off'
+        reasoningEffort: 'medium'
       },
       {
-        id: 'gpt-4o-mini',
-        name: 'GPT-4o Mini (轻量极速)',
-        contextWindow: 128000,
-        supportsReasoningEffort: false,
+        id: 'gpt-6.2-astra',
+        name: 'GPT-6.2 Astra',
+        contextWindow: 1050000,
+        supportsReasoningEffort: true,
         supportsVision: true,
-        reasoningEffort: 'off'
+        reasoningEffort: 'high'
       }
     ],
     hint: '国际主流通用大模型。注：在部分浏览器中直接请求官方域名可能受跨域策略或网络环境限制。'
@@ -280,7 +280,29 @@ export const PRESET_PROVIDERS = [
   }
 ]
 
+const openaiPreset = PRESET_PROVIDERS.find(provider => provider.id === 'openai')
+const openaiEndpoint = normalizeEndpoint(openaiPreset.baseUrl)
+const oldOpenaiModels = new Set(['gpt-4o', 'gpt-4o-mini'])
+const gpt62Efforts = ['low', 'medium', 'high', 'xhigh', 'max']
+const otherEfforts = ['off', 'low', 'high', 'max']
+
+export function isOpenAiGpt62(config, modelId = config.model) {
+  const isOpenAi = config.provider === 'openai' ||
+    (!config.provider && normalizeEndpoint(config.baseUrl) === openaiEndpoint)
+  return isOpenAi && /^gpt-6\.2-(?:sol|astra)(?:$|-)/i.test(modelId)
+}
+
+export function reasoningEffortsFor(config, modelId) {
+  return isOpenAiGpt62(config, modelId) ? gpt62Efforts : otherEfforts
+}
+
 export function normalizeModelItem(item) {
+  const preset = openaiPreset.models.find(model => model.id === (typeof item === 'string' ? item : item.id))
+  if (preset) {
+    const model = { ...preset, ...(typeof item === 'string' ? {} : item) }
+    model.reasoningEffort = gpt62Efforts.includes(model.reasoningEffort) ? model.reasoningEffort : preset.reasoningEffort
+    return model
+  }
   if (typeof item === 'string') {
     const isReasoning = item.includes('reason') || item.includes('flash') || item.includes('r1') || item.includes('o1')
     const isVision = /(?:deepseek.*(?:-vl|_vl|\bvl\b|flash|v4)|gpt-4o|gpt-4-turbo|gpt-4-vision|vision|\bvl\b|qwen.*vl|glm-4v|internvl|minicpm-v|llava|claude-3|gemini|pixtral|qvq)/i.test(item)
@@ -333,26 +355,11 @@ export function sanitizeReasoningEffort(effort) {
 }
 
 export const DEFAULT_AI_CONFIG = {
-  provider: 'deepseek',
+  provider: openaiPreset.id,
   apiKey: '',
-  baseUrl: 'https://api.deepseek.com/v1',
-  model: 'deepseek-chat',
-  models: [
-    {
-      id: 'deepseek-chat',
-      name: 'DeepSeek-V3 (通用对话)',
-      contextWindow: 64000,
-      supportsReasoningEffort: false,
-      reasoningEffort: 'off'
-    },
-    {
-      id: 'deepseek-reasoner',
-      name: 'DeepSeek-R1 (深度推理)',
-      contextWindow: 64000,
-      supportsReasoningEffort: true,
-      reasoningEffort: 'high'
-    }
-  ],
+  baseUrl: openaiPreset.baseUrl,
+  model: openaiPreset.defaultModel,
+  models: openaiPreset.models.map(model => ({ ...model })),
   temperature: 0.6,
   systemPrompt: '你是科研协作平台的科研智能助理。你精通文献调研、数理建模、数据处理与科学计算。请以专业、严谨、详尽的学术风格解答问题，在需要时运用标准的 LaTeX 数学公式和规范的代码示例。',
   arxivSource: 'markdown'
@@ -366,23 +373,32 @@ export function loadAiConfig() {
     const raw = localStorage.getItem(AI_STORAGE_KEY)
     if (!raw) return JSON.parse(JSON.stringify(DEFAULT_AI_CONFIG))
     const parsed = JSON.parse(raw)
-    const merged = { ...DEFAULT_AI_CONFIG, ...parsed }
-    // 兼容历史旧配置格式
-    if (!Array.isArray(merged.models) || merged.models.length === 0) {
-      const foundProv = PRESET_PROVIDERS.find(p => p.id === merged.provider)
-      if (foundProv && foundProv.models?.length) {
-        merged.models = JSON.parse(JSON.stringify(foundProv.models))
-      } else if (merged.model) {
-        merged.models = [normalizeModelItem(merged.model)]
-      } else {
-        merged.models = JSON.parse(JSON.stringify(DEFAULT_AI_CONFIG.models))
-      }
-    } else {
-      merged.models = merged.models.map(normalizeModelItem)
+    // Configs written before provider selection existed used DeepSeek.
+    const officialOpenAiUrl = normalizeEndpoint(parsed.baseUrl) === openaiEndpoint
+    const provider = parsed.provider || (officialOpenAiUrl ? 'openai' : 'deepseek')
+    const preset = PRESET_PROVIDERS.find(option => option.id === provider)
+    const rows = Array.isArray(parsed.models) && parsed.models.length ? parsed.models : preset?.models || []
+    const models = rows.filter(row => typeof row === 'string' || row?.id).map(normalizeModelItem)
+    const active = parsed.model || models[0]?.id || preset?.defaultModel || ''
+    if (active && !models.some(model => model.id === active)) models.push(normalizeModelItem(active))
+    const merged = {
+      ...DEFAULT_AI_CONFIG, ...parsed, provider, models,
+      model: active,
+      baseUrl: parsed.baseUrl ?? preset?.baseUrl ?? ''
     }
-
-    if (!merged.model && merged.models.length > 0) {
-      merged.model = merged.models[0].id
+    const officialOpenAi = provider === 'openai' && normalizeEndpoint(merged.baseUrl) === openaiEndpoint
+    if (officialOpenAi && !parsed.openaiPresetVersion && models.some(model => oldOpenaiModels.has(model.id))) {
+      const retained = models.filter(model => !oldOpenaiModels.has(model.id))
+      const missing = openaiPreset.models.filter(model => !retained.some(row => row.id === model.id))
+      merged.models = [...missing.map(normalizeModelItem), ...retained]
+      merged.openaiPresetVersion = 2
+      const activeChanged = oldOpenaiModels.has(active)
+      if (activeChanged) merged.model = openaiPreset.defaultModel
+      // A successful probe on the retired preset does not verify project access to Sol.
+      try {
+        if (activeChanged) localStorage.removeItem(AI_CONNECTIVITY_KEY)
+        localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(merged))
+      } catch { /* The migrated configuration also works in memory. */ }
     }
     return merged
   } catch (e) {
@@ -395,7 +411,8 @@ export function loadAiConfig() {
  */
 export function saveAiConfig(config) {
   try {
-    localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(config))
+    const saved = config.provider === 'openai' ? { ...config, openaiPresetVersion: 2 } : config
+    localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(saved))
     dispatchAiConfigChanged()
     return true
   } catch (e) {
@@ -413,6 +430,24 @@ export function normalizeEndpoint(baseUrl) {
     return clean
   }
   return `${clean}/chat/completions`
+}
+
+export function getActiveAiModel(config) {
+  const model = config.models?.find(row => row.id === config.model)
+  if (model) return model
+  const preset = PRESET_PROVIDERS.find(provider => provider.id === config.provider)
+  const fallback = normalizeEndpoint(config.baseUrl) === openaiEndpoint ? DEFAULT_AI_CONFIG.model : 'deepseek-chat'
+  return normalizeModelItem(config.model || preset?.defaultModel || fallback)
+}
+
+function chatParameters(config, modelId, { temperature, maxTokens, effort } = {}) {
+  if (isOpenAiGpt62(config, modelId)) {
+    return {
+      reasoning_effort: gpt62Efforts.includes(effort) ? effort : 'low',
+      max_completion_tokens: maxTokens
+    }
+  }
+  return { temperature, max_tokens: maxTokens, reasoning_effort: sanitizeReasoningEffort(effort) || undefined }
 }
 
 /**
@@ -452,18 +487,24 @@ export async function testAiConnection(config) {
   }
 
   try {
+    const model = getActiveAiModel(config).id
+    const gpt62 = isOpenAiGpt62(config, model)
     const response = await fetch(endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        model: config.model || 'deepseek-chat',
-        messages: [{ role: 'user', content: 'hi' }],
-        max_tokens: 5,
+        model,
+        messages: [{ role: 'user', content: gpt62 ? 'Reply with OK.' : 'hi' }],
+        ...chatParameters(config, model, { maxTokens: gpt62 ? 256 : 5 }),
         stream: false
       })
     })
 
     if (response.ok) {
+      if (gpt62 && !(await response.json()).choices?.[0]?.message?.content?.trim()) {
+        setAiConnectivityPassed(false)
+        return { ok: false, message: '模型未返回测试文本，请重试。' }
+      }
       setAiConnectivityPassed(true)
       return { ok: true, message: '连接成功，模型响应正常。' }
     }
@@ -822,20 +863,15 @@ export async function sendChatMessageStream({
     }
   }
 
-  const modelId = activeModel?.id || config.model || 'deepseek-flash'
+  const model = activeModel?.id ? activeModel : { ...getActiveAiModel(config), ...activeModel }
   const requestBody = {
-    model: modelId,
+    model: model.id,
     messages: fullMessages,
-    temperature: typeof config.temperature === 'number' ? config.temperature : 0.7,
+    ...chatParameters(config, model.id, {
+      temperature: typeof config.temperature === 'number' ? config.temperature : 0.7,
+      effort: model.supportsReasoningEffort ? model.reasoningEffort : undefined
+    }),
     stream: true
-  }
-
-  // 注入推理深度参数 (reasoning_effort)
-  const validEffort = activeModel?.supportsReasoningEffort
-    ? sanitizeReasoningEffort(activeModel?.reasoningEffort)
-    : null
-  if (validEffort) {
-    requestBody.reasoning_effort = validEffort
   }
 
   let response
@@ -1554,29 +1590,19 @@ export async function callAiCompletion({
     headers['Authorization'] = `Bearer ${aiConfig.apiKey.trim()}`
   }
 
+  const model = getActiveAiModel(aiConfig)
   const payload = {
-    model: aiConfig.model || 'deepseek-chat',
+    model: model.id,
     messages,
-    temperature,
+    ...chatParameters(aiConfig, model.id, {
+      temperature,
+      maxTokens: maxTokens || undefined,
+      effort: !jsonMode && model.supportsReasoningEffort ? model.reasoningEffort : undefined
+    }),
     stream: false
-  }
-  if (maxTokens) {
-    payload.max_tokens = maxTokens
   }
   if (jsonMode) {
     payload.response_format = { type: 'json_object' }
-  }
-
-  // 检查当前模型是否支持 reasoningEffort，且仅在非 jsonMode 且档位有效时按需透传
-  const currentModelObj = Array.isArray(aiConfig.models)
-    ? aiConfig.models.find(m => m.id === aiConfig.model)
-    : null
-  const validEffort = currentModelObj?.supportsReasoningEffort
-    ? sanitizeReasoningEffort(currentModelObj?.reasoningEffort)
-    : null
-  // 结构化 JSON 生成（如文献翻译、日程抽取）无需深度思考；仅在明确需要非 JSON 对话时注入有效档位
-  if (validEffort && !jsonMode) {
-    payload.reasoning_effort = validEffort
   }
 
   let response = await fetch(endpoint, {

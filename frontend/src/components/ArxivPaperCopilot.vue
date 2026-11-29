@@ -511,7 +511,7 @@
                     <span class="reasoning-caption">思考:</span>
                     <div class="reasoning-btn-group">
                       <button
-                        v-for="lvl in ['off', 'low', 'high', 'max']"
+                        v-for="lvl in reasoningEffortsFor(config, activeModel.id)"
                         :key="lvl"
                         type="button"
                         class="reasoning-pill-btn"
@@ -776,6 +776,8 @@ import {
 } from '../services/arxivFulltextService.js'
 import {
   loadAiConfig,
+  getActiveAiModel,
+  reasoningEffortsFor,
   saveAiConfig,
   sendChatMessageStream,
   isAiConnectivityPassed
@@ -878,19 +880,7 @@ const isConfigured = computed(() => {
   return isAiConnectivityPassed() || Boolean(config.apiKey) || config.provider === 'ollama'
 })
 
-const activeModel = computed(() => {
-  if (!Array.isArray(config.models) || config.models.length === 0) {
-    return {
-      id: config.model || 'deepseek-chat',
-      name: config.model || 'DeepSeek-V3',
-      contextWindow: 128000,
-      supportsReasoningEffort: false,
-      reasoningEffort: 'off'
-    }
-  }
-  const found = config.models.find(m => m.id === config.model)
-  return found || config.models[0]
-})
+const activeModel = computed(() => getActiveAiModel(config))
 
 function handleSelectModel(modelId) {
   config.model = modelId

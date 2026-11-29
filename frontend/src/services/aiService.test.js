@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   AI_STORAGE_KEY,
   AI_CHAT_HISTORY_KEY,
@@ -6,6 +6,8 @@ import {
   AI_ACTIVE_SESSION_ID_KEY,
   PRESET_PROVIDERS,
   DEFAULT_AI_CONFIG,
+  AI_CONNECTIVITY_KEY,
+  callAiCompletion,
   createDefaultSession,
   normalizeModelItem,
   normalizeEndpoint,
@@ -78,9 +80,9 @@ describe('aiService - Provider & Model Configuration', () => {
 describe('aiService - Config Storage', () => {
   it('returns default config when storage is empty', () => {
     const config = loadAiConfig()
-    expect(config.provider).toBe('deepseek')
-    expect(config.model).toBe('deepseek-chat')
-    expect(Array.isArray(config.models)).toBe(true)
+    expect(config.provider).toBe('openai')
+    expect(config.model).toBe('gpt-6.2-sol')
+    expect(config.models.map(model => model.id)).toEqual(['gpt-6.2-sol', 'gpt-6.2-astra'])
   })
 
   it('saves and loads customized config', () => {
@@ -93,6 +95,74 @@ describe('aiService - Config Storage', () => {
     const loaded = loadAiConfig()
     expect(loaded.provider).toBe('deepseek')
     expect(loaded.apiKey).toBe('sk-test-12345')
+  })
+})
+
+describe('OpenAI research presets', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const legacy = {
+    provider: 'openai', baseUrl: 'https://api.openai.com/v1/', apiKey: 'local-fixture',
+    model: 'gpt-4o', models: ['gpt-4o', 'gpt-4o-mini', 'my-model'], systemPrompt: 'my prompt'
+  }
+
+  it('upgrades an existing official account once, including its selected model', () => {
+    store[AI_STORAGE_KEY] = JSON.stringify(legacy)
+    store[AI_CONNECTIVITY_KEY] = 'true'
+    const migrated = loadAiConfig()
+    expect(migrated).toMatchObject({ model: 'gpt-6.2-sol', apiKey: 'local-fixture', systemPrompt: 'my prompt' })
+    expect(migrated.models.map(m => m.id)).toEqual(['gpt-6.2-sol', 'gpt-6.2-astra', 'my-model'])
+    expect(isAiConnectivityPassed()).toBe(false)
+    setAiConnectivityPassed(true)
+    expect(loadAiConfig()).toEqual(migrated)
+    expect(isAiConnectivityPassed()).toBe(true)
+    saveAiConfig({ ...migrated, model: 'gpt-4o', models: ['gpt-4o'] })
+    expect(loadAiConfig().model).toBe('gpt-4o')
+  })
+
+  it('keeps a selected custom model and any nonofficial endpoint', () => {
+    store[AI_STORAGE_KEY] = JSON.stringify({ ...legacy, model: 'my-model' })
+    store[AI_CONNECTIVITY_KEY] = 'true'
+    expect(loadAiConfig().model).toBe('my-model')
+    expect(isAiConnectivityPassed()).toBe(true)
+    store[AI_STORAGE_KEY] = JSON.stringify({ ...legacy, baseUrl: 'https://example.test/v1' })
+    expect(loadAiConfig()).toMatchObject({ baseUrl: 'https://example.test/v1', model: 'gpt-4o', apiKey: 'local-fixture' })
+    store[AI_STORAGE_KEY] = JSON.stringify({ apiKey: 'legacy-fixture' })
+    expect(loadAiConfig()).toMatchObject({ provider: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' })
+  })
+
+  it.each(['gpt-6.2-sol', 'gpt-6.2-astra'])('probes, streams and extracts with %s', async modelId => {
+    const config = { ...loadAiConfig(), apiKey: 'local-fixture', model: modelId }
+    const bodies = []
+    const fetch = vi.fn(async (url, options) => {
+      expect(url).toBe('https://api.openai.com/v1/chat/completions')
+      const body = JSON.parse(options.body)
+      bodies.push(body)
+      if (body.stream) return new Response('data: {"choices":[{"delta":{"content":"hello"}}]}\n\ndata: [DONE]\n\n')
+      return Response.json({ choices: [{ message: { content: body.response_format ? '{"ok":true}' : 'OK' } }] })
+    })
+    vi.stubGlobal('fetch', fetch)
+    expect((await testAiConnection(config)).ok).toBe(true)
+    const messages = [{ role: 'user', content: 'hello' }]
+    let answer = ''
+    await sendChatMessageStream({ config, messages, onChunk: chunk => { answer += chunk } })
+    expect(answer).toBe('hello')
+    expect(await callAiCompletion({ config, messages, jsonMode: true, temperature: 0.2, maxTokens: 1800 })).toBe('{"ok":true}')
+    expect(bodies).toHaveLength(3)
+    for (const body of bodies) {
+      expect(body.model).toBe(modelId)
+      expect(body).not.toHaveProperty('temperature')
+      expect(body).not.toHaveProperty('max_tokens')
+    }
+    expect(bodies[0]).toMatchObject({ max_completion_tokens: 256, reasoning_effort: 'low' })
+    expect(bodies[1].reasoning_effort).toBe(modelId.endsWith('sol') ? 'medium' : 'high')
+    expect(bodies[2]).toMatchObject({ max_completion_tokens: 1800, reasoning_effort: 'low', response_format: { type: 'json_object' } })
+  })
+
+  it('requires a visible model reply for a successful GPT-6 probe', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ choices: [{ finish_reason: 'length', message: { content: '' } }] })))
+    expect((await testAiConnection({ ...loadAiConfig(), apiKey: 'local-fixture' })).ok).toBe(false)
+    expect(isAiConnectivityPassed()).toBe(false)
   })
 })
 
