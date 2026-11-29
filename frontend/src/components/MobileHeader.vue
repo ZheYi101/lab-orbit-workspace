@@ -24,6 +24,7 @@ const pageTitles = {
   '/seminars': '学术日程',
   '/mailbox': '学术邮箱',
   '/resources': '资料库',
+  '/assistant': 'AI 科研助手',
   '/library': '文献库',
   '/favorites': '我的收藏',
   '/account': '账户设置',
@@ -123,6 +124,11 @@ function logout() {
             <button type="button" class="sheet-nav-item" @click="navigateTo('/favorites')">
               <AppIcon name="star" :size="18" />
               <span>我的收藏</span>
+              <AppIcon name="right" :size="16" class="nav-arrow" />
+            </button>
+            <button type="button" class="sheet-nav-item" @click="navigateTo('/assistant')">
+              <AppIcon name="robot" :size="18" />
+              <span>AI 科研助手</span>
               <AppIcon name="right" :size="16" class="nav-arrow" />
             </button>
             <button type="button" class="sheet-nav-item" @click="navigateTo('/account')">

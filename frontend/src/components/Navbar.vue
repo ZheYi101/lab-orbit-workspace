@@ -415,6 +415,22 @@ function logout() {
           </div>
           <div class="iso-text">{{ item.label }}</div>
         </router-link>
+        <router-link
+          id="tour-nav-assistant"
+          to="/assistant"
+          class="sidebar-link iso-pro assistant-link"
+          aria-label="AI 助手"
+        >
+          <span class="iso-layer"></span>
+          <span class="iso-layer"></span>
+          <span class="iso-layer"></span>
+          <div class="iso-icon">
+            <AppIcon name="robot" :size="18" />
+            <span class="assistant-caption">AI 助手</span>
+            <span v-if="isAiGeneratingGlobally" class="nav-ai-pulsing-badge" title="正在生成回复"></span>
+          </div>
+          <div class="iso-text">AI 科研助手</div>
+        </router-link>
       </nav>
 
       <div class="sidebar-bottom">
@@ -442,24 +458,6 @@ function logout() {
           </div>
           <div class="iso-text">{{ user?.role === 'admin' ? '反馈管理' : '我的反馈' }}</div>
         </button>
-
-        <!-- AI 助手大模型对话按钮 -->
-        <router-link
-          v-if="showExtras"
-          id="tour-nav-assistant"
-          to="/assistant"
-          class="sidebar-tool iso-pro"
-          aria-label="AI 助手"
-        >
-          <span class="iso-layer"></span>
-          <span class="iso-layer"></span>
-          <span class="iso-layer"></span>
-          <div class="iso-icon">
-            <AppIcon name="robot" :size="21" />
-            <span v-if="isAiGeneratingGlobally" class="nav-ai-pulsing-badge" title="AI 助手正在后台持续生成回复中..."></span>
-          </div>
-          <div class="iso-text">AI 助手</div>
-        </router-link>
 
         <!-- 风格设置按钮 -->
         <router-link
@@ -1027,6 +1025,18 @@ function logout() {
 
 .iso-pro .iso-icon :deep(svg) {
   transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.3s ease;
+}
+
+.assistant-link .iso-icon {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.assistant-caption {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .nav-ai-pulsing-badge {

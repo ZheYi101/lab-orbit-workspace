@@ -111,7 +111,13 @@ describe('Sidebar Custom SVG Icons and Label Update', () => {
   })
 
   it('Navbar.vue configures AI assistant and Style items', () => {
-    expect(navbarContent).toContain('to="/assistant"')
+    const mainNav = navbarContent.match(/<nav\b[^>]*aria-label="主导航"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || ''
+    const assistantLink = mainNav.match(/<router-link\b[^>]*\bto="\/assistant"[^>]*>/)?.[0]
+    expect(assistantLink).toBeTruthy()
+    expect(assistantLink).not.toContain('v-if')
+    expect(mainNav).toContain('<span class="assistant-caption">AI 助手</span>')
+    expect(mobileHeaderContent).toContain("navigateTo('/assistant')")
+    expect(mobileHeaderContent).toContain("'/assistant': 'AI 科研助手'")
     expect(navbarContent).toContain('<AppIcon name="robot"')
     expect(navbarContent).toContain('AI 助手')
     expect(navbarContent).toContain('to="/style"')

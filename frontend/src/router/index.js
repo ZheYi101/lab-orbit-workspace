@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 
-const demoOnlyRoutes = new Set(['/notices', '/mailbox', '/assistant', '/feedback', '/admin/feedback'])
+const demoOnlyRoutes = new Set(['/notices', '/mailbox', '/feedback', '/admin/feedback'])
 
 const routes = [
   { path: '/feedback', component: () => import('../views/FeedbackView.vue'), meta: { requiresAuth: true } },
