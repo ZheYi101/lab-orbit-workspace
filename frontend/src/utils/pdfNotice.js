@@ -21,13 +21,14 @@ if (typeof window !== 'undefined' && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
 export async function extractTextFromPdfUrl(pdfUrl, { maxPages = 5, signal } = {}) {
   if (!pdfUrl) return ''
 
+  let loadingTask
   try {
     const response = await fetch(pdfUrl, { signal })
     if (!response.ok) {
       throw new Error(`获取 PDF 文件失败: HTTP ${response.status}`)
     }
     const arrayBuffer = await response.arrayBuffer()
-    const loadingTask = pdfjsLib.getDocument({
+    loadingTask = pdfjsLib.getDocument({
       data: new Uint8Array(arrayBuffer),
       cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/cmaps/',
       cMapPacked: true
@@ -36,22 +37,29 @@ export async function extractTextFromPdfUrl(pdfUrl, { maxPages = 5, signal } = {
     const pdf = await loadingTask.promise
     const pagesCount = Math.min(pdf.numPages, maxPages)
     const textChunks = []
+    let hasText = false
 
     for (let pageNum = 1; pageNum <= pagesCount; pageNum++) {
+      signal?.throwIfAborted()
       const page = await pdf.getPage(pageNum)
       const textContent = await page.getTextContent()
       const pageText = textContent.items
-        .map(item => ('str' in item ? item.str : ''))
-        .join(' ')
+        .map(item => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : ''))
+        .join('')
       if (pageText.trim()) {
+        hasText = true
         textChunks.push(`--- 第 ${pageNum} 页 ---\n${pageText.trim()}`)
+      } else if (maxPages === Infinity) {
+        textChunks.push(`--- 第 ${pageNum} 页：无可提取文字 ---`)
       }
     }
 
-    return textChunks.join('\n\n')
+    return hasText ? textChunks.join('\n\n') : ''
   } catch (err) {
     console.warn('从 PDF 中提取文本失败:', err)
     return ''
+  } finally {
+    await loadingTask?.destroy()
   }
 }
 

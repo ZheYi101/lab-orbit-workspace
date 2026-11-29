@@ -20,7 +20,7 @@ describe('ArxivFeed Shared Translation and Unread Bubble Dismissal', () => {
   it('renders flip button when translation exists without requiring isAiReady', () => {
     expect(template).toContain('v-if="getPaperTranslation(paper)"')
     expect(template).toContain('class="translate-flip-btn button small"')
-    expect(template).toContain("isChineseView(paper) ? '译文 (中)' : '原文 (EN)'")
+    expect(template).toContain("openReader(paper, 'translation')")
   })
 
   it('provides admin-only AI re-translate button when translation exists and user is admin', () => {

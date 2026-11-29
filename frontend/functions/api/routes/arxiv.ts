@@ -874,6 +874,26 @@ app.post('/:id/read-toggle', async (c) => {
   }
 });
 
+app.on(['GET', 'POST'], '/:id/translation-body', async (c) => {
+  const db = c.env.DB;
+  const paperId = Number(c.req.param('id'));
+  const paper = await db.prepare('SELECT recommended_by_id FROM arxiv_papers WHERE id = ?').bind(paperId).first<{recommended_by_id: number}>();
+  if (!paper || !await canUserViewPaper(db, paperId, paper.recommended_by_id, c.get('user').id)) {
+    return c.json({detail: '未找到该文献'}, 404);
+  }
+  await db.prepare('CREATE TABLE IF NOT EXISTS paper_reader_bodies (paper_id INTEGER PRIMARY KEY REFERENCES arxiv_papers(id) ON DELETE CASCADE, body_zh TEXT NOT NULL)').run();
+  if (c.req.method === 'GET') {
+    const row = await db.prepare('SELECT body_zh FROM paper_reader_bodies WHERE paper_id = ?').bind(paperId).first();
+    return c.json(row || {body_zh: ''});
+  }
+  const payload = await c.req.json();
+  if (typeof payload.body_zh !== 'string' || !payload.body_zh.trim() || payload.body_zh.length > 400000) {
+    return c.json({detail: '译文为空或超长'}, 422);
+  }
+  const saved = await db.prepare('INSERT INTO paper_reader_bodies (paper_id,body_zh) VALUES (?,?) ON CONFLICT(paper_id) DO NOTHING').bind(paperId,payload.body_zh).run();
+  return saved.meta.changes ? c.json({ok: true}) : c.json({detail: '已有成员保存了译文，请重新打开阅读'}, 409);
+});
+
 app.post('/:id/translate', async (c) => {
   const user = c.get('user');
   const paperId = parseInt(c.req.param('id'), 10);
@@ -901,20 +921,11 @@ app.post('/:id/translate', async (c) => {
     return c.json({ detail: '该文献已有团队共享译本，仅管理员可重新翻译' }, 403);
   }
 
-  const arxivId = (paper.arxiv_id || '').trim();
-  if (arxivId) {
-    await c.env.DB.prepare(
-      `UPDATE arxiv_papers 
-       SET title_zh = ?, abstract_zh = ?, translated_by_id = ?, translated_at = datetime('now')
-       WHERE id = ? OR arxiv_id = ?`
-    ).bind(title_zh, abstract_zh, user.id, paperId, arxivId).run();
-  } else {
-    await c.env.DB.prepare(
-      `UPDATE arxiv_papers 
-       SET title_zh = ?, abstract_zh = ?, translated_by_id = ?, translated_at = datetime('now')
-       WHERE id = ?`
-    ).bind(title_zh, abstract_zh, user.id, paperId).run();
-  }
+  const saved = await c.env.DB.prepare(
+    `UPDATE arxiv_papers SET title_zh = ?, abstract_zh = ?, translated_by_id = ?, translated_at = datetime('now')
+     WHERE id = ? AND (? = 'admin' OR COALESCE(title_zh, '') = '' OR COALESCE(abstract_zh, '') = '')`
+  ).bind(title_zh, abstract_zh, user.id, paperId, user.role).run();
+  if (!saved.meta.changes) return c.json({detail: '已有成员保存了译文，请重新打开阅读'}, 409);
 
   return c.json({
     success: true,

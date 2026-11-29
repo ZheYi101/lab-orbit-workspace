@@ -8,20 +8,19 @@ describe('ArxivFeedView Discuss with AI integration', () => {
   const content = fs.readFileSync(filePath, 'utf8')
   const parsed = parse(content)
 
-  it('contains the discuss-ai-btn button in the template for arxiv papers conditional on isAiReady', () => {
+  it('offers the discussion entry for every recommendation', () => {
     const template = parsed.descriptor.template?.content || ''
     expect(template).toContain('class="discuss-ai-btn button small secondary"')
-    expect(template).toContain('v-if="isAiReady && paper.arxiv_id"')
+    expect(template).toContain('v-if="paper.id"')
     expect(template).toContain('@click="handleDiscussWithAi(paper)"')
     expect(template).toContain('与AI讨论')
   })
 
-  it('defines handleDiscussWithAi in script setup with session storage and router navigation', () => {
+  it('opens discussion in the same reader as the PDF and translation', () => {
     const script = parsed.descriptor.scriptSetup?.content || ''
     expect(script).toContain('function handleDiscussWithAi(paper)')
-    expect(script).toContain("sessionStorage.setItem('labhub_pending_discuss_paper'")
-    expect(script).toContain("path: '/assistant'")
-    expect(script).toContain('discussArxiv: rawId')
+    expect(script).toContain("openReader(paper, 'ai')")
+    expect(parsed.descriptor.template.content).toContain("openReader(paper, 'original')")
   })
 
   it('contains proper CSS rules for discuss-ai-btn and responsive media query', () => {

@@ -1569,6 +1569,7 @@ export function cleanAiExtractedText(val, fallback = '') {
 export async function callAiCompletion({
   config,
   messages,
+  requireComplete = false,
   temperature = 0.3,
   maxTokens,
   jsonMode = false,
@@ -1641,6 +1642,9 @@ export async function callAiCompletion({
   }
 
   const data = await response.json()
+  if (requireComplete && data.choices?.[0]?.finish_reason && data.choices[0].finish_reason !== 'stop') {
+    throw new Error('模型未完整返回这一段，请重试。')
+  }
   const content = data.choices?.[0]?.message?.content || ''
   setAiConnectivityPassed(true)
   return content
@@ -1651,11 +1655,11 @@ export async function callAiCompletion({
  * 严格保留 LaTeX 公式，精准转换学术术语
  */
 export async function translatePaperWithAi({ title = '', abstract = '', config, signal } = {}) {
-  const systemPrompt = `你是一个资深天文学与天体物理学学术文献翻译专家。请将给出的英文学术论文标题和摘要翻译为规范、严谨、专业的学术中文。
+  const systemPrompt = `你是学术文献翻译专家。请将给出的英文学术论文标题和摘要翻译为规范、严谨、专业的学术中文。
 
 翻译规范与硬性要求：
 1. 必须原样严格保留所有 LaTeX 数学物理公式（如 $...$、$$...$$、\\( ... \\)、\\[ ... \\] 及所有专业数学符号），切勿篡改或翻译公式内的数学变量；
-2. 准确翻译天文学术专用术语（例如：redshift -> 红移，gravitational lensing -> 引力透镜，accretion disk -> 吸积盘，dark matter halo -> 暗物质晕，supernova -> 超新星，spectroscopy -> 光谱学，cosmic microwave background -> 宇宙微波背景 等）；
+2. 根据本篇论文的学科与上下文选用术语，保留专名与缩写；
 3. 语调忠实学术原文，用词精炼严谨，避免口语化；
 4. 必须输出严格的 JSON 格式，不要输出任何多余的开头或结尾寒暄：
 {
@@ -1681,13 +1685,14 @@ ${abstract}`
   })
 
   const extracted = extractJsonFromText(content)
-  if (!extracted || typeof extracted !== 'object') {
+  if (!extracted || typeof extracted.title !== 'string' || !extracted.title.trim()
+      || (abstract.trim() && (typeof extracted.abstract !== 'string' || !extracted.abstract.trim()))) {
     throw new Error('模型返回格式异常，未成功解析出翻译 JSON。')
   }
 
   return {
-    title: extracted.title || title,
-    abstract: extracted.abstract || abstract
+    title: extracted.title.trim(),
+    abstract: extracted.abstract?.trim() || ''
   }
 }
 

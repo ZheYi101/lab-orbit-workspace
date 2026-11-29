@@ -26,6 +26,25 @@ def feed_ids(headers, scope='all'):
     return {p['id'] for p in response.json()}
 
 
+def test_reader_translations_are_saved_per_visible_doi_recommendation(people):
+    (_, author), (reader, recipient), (_, outsider), _ = people
+    paper = payload(visibility='direct', recipient_ids=[reader['id']])
+    paper['arxiv_id'] = 'doi:10.1145/3442381.3449890'
+    post = client.post('/api/arxiv/recommend', json=paper, headers=author)
+    assert post.status_code == 200
+    base = '/api/arxiv/' + str(post.json()['id'])
+    body = {'body_zh': '第一节\n\n第二节'}
+    assert client.post(base + '/translation-body', json=body, headers=outsider).status_code == 404
+    assert client.post(base + '/translation-body', json=body, headers=recipient).status_code == 200
+    assert client.post(base + '/translation-body', json={'body_zh':'另一译本'}, headers=author).status_code == 409
+    summary = {'title_zh':'论文标题', 'abstract_zh':'摘要译文'}
+    assert client.post(base + '/translate', json=summary, headers=author).status_code == 200
+    assert client.get(base + '/translation-body', headers=recipient).json() == body
+    assert client.get(base + '/translation-body', headers=outsider).status_code == 404
+    row = next(p for p in client.get('/api/arxiv/feed', headers=recipient).json() if p['id'] == post.json()['id'])
+    assert row['abstract_zh'] == summary['abstract_zh'] and 'body_zh' not in row
+
+
 def test_direct_recommendation_visibility_and_independent_public_copy(people):
     (a, ah), (b, bh), (c, ch), (_, adminh) = people
     data = payload(visibility='direct', recipient_ids=[b['id']])

@@ -119,16 +119,16 @@
             <!-- 1. 打开 PDF -->
             <div class="dock-item pdf">
               <span class="tooltip">{{ paperReadLabel(paper) }}</span>
-              <a class="pdf-link button small secondary" :href="paperRead(paper)" target="_blank" rel="noreferrer" :aria-label="paperReadLabel(paper)">
+              <button type="button" class="pdf-link button small secondary" @click="openReader(paper, 'original')" :aria-label="paperReadLabel(paper)">
                 <div class="filled"></div>
                 <svg class="dock-svg" viewBox="0 0 1024 1024" width="15" height="15">
                   <path fill="currentColor" d="M974.848 647.168c-28.672-30.72-86.016-48.128-167.936-48.128-44.032 0-94.208 4.096-149.504 14.336-30.72-30.72-62.464-66.56-92.16-108.544-21.504-29.696-39.936-60.416-56.32-91.136 32.768-101.376 48.128-183.296 48.128-242.688 0-66.56-23.552-136.192-93.184-136.192-21.504 0-41.984 13.312-53.248 31.744-30.72 56.32-17.408 179.2 36.864 300.032-20.48 60.416-40.96 118.784-67.584 183.296-22.528 54.272-49.152 111.616-76.8 162.816-155.648 63.488-256 137.216-265.216 194.56-4.096 21.504 3.072 41.984 18.432 57.344 5.12 4.096 25.6 21.504 59.392 21.504 103.424 0 211.968-169.984 267.264-273.408 41.984-14.336 84.992-27.648 126.976-39.936 46.08-13.312 93.184-23.552 135.168-30.72C753.664 741.376 849.92 757.76 898.048 757.76c59.392 0 80.896-24.576 88.064-45.056 11.264-25.6 3.072-54.272-10.24-69.632l-1.024 4.096z m-55.296 41.984c-4.096 21.504-25.6 35.84-55.296 35.84-8.192 0-15.36-1.024-23.552-3.072-54.272-13.312-104.448-40.96-155.648-83.968 50.176-8.192 92.16-10.24 118.784-10.24 29.696 0 55.296 1.024 71.68 6.144 19.456 4.096 50.176 17.408 44.032 55.296z m-300.032-67.584c-36.864 7.168-75.776 16.384-116.736 27.648-32.768 9.216-66.56 18.432-100.352 30.72 18.432-35.84 33.792-70.656 48.128-103.424 17.408-40.96 30.72-81.92 45.056-120.832 14.336 24.576 29.696 49.152 45.056 70.656 25.6 33.792 52.224 66.56 78.848 95.232zM434.176 83.968c6.144-11.264 17.408-17.408 26.624-17.408 29.696 0 34.816 34.816 34.816 62.464 0 46.08-14.336 116.736-37.888 197.632-40.96-112.64-44.032-205.824-23.552-242.688zM279.552 756.736c-71.68 120.832-141.312 196.608-183.296 196.608-8.192 0-15.36-3.072-21.504-7.168-8.192-8.192-12.288-18.432-10.24-30.72 8.192-43.008 89.088-103.424 215.04-158.72z" />
                 </svg>
-              </a>
+              </button>
             </div>
 
             <!-- 2. 与AI讨论 (Robot icon) -->
-            <div v-if="isAiReady && paper.arxiv_id" class="dock-item ai-discuss">
+            <div v-if="paper.id" class="dock-item ai-discuss">
               <span class="tooltip">与AI讨论</span>
               <button
                 type="button"
@@ -146,13 +146,13 @@
             <!-- 3. 查看中文译文/英文原文 & 4. 管理员AI重译 -->
             <template v-if="getPaperTranslation(paper)">
               <div class="dock-item translate-flip">
-                <span class="tooltip">{{ isChineseView(paper) ? '译文 (中)' : '原文 (EN)' }}</span>
+                <span class="tooltip">{{ '阅读中文译文' }}</span>
                 <button
                   type="button"
                   class="translate-flip-btn button small"
                   :class="isChineseView(paper) ? 'is-zh' : 'is-en secondary'"
-                  @click="togglePaperLang(paper)"
-                  :aria-label="isChineseView(paper) ? '译文 (中)' : '原文 (EN)'"
+                  @click="openReader(paper, 'translation')"
+                  :aria-label="'阅读中文译文'"
                 >
                   <div class="filled"></div>
                   <svg class="dock-svg" viewBox="0 0 1024 1024" width="15" height="15">
@@ -250,16 +250,16 @@
               <div class="article-source-row">
                 <span class="article-source-tag">
                   <AppIcon name="file-text" :size="11" />
-                  <span>{{ paper.arxiv_id ? '推荐文章 · ' + (paper.arxiv_id.startsWith('arXiv:') ? paper.arxiv_id : 'arXiv:' + paper.arxiv_id) : (paper.journal ? '推荐文章 · ' + paper.journal : '推荐文章') }}</span>
+                  <span>{{ '推荐文章 · ' + paperLabel(paper) }}</span>
                 </span>
               </div>
               <a :href="paperSource(paper)" target="_blank" rel="noopener">
                 <h2 v-html="renderLatex(isChineseView(paper) ? getPaperTranslation(paper).title : paper.title)"></h2>
               </a>
-              <div v-if="isChineseView(paper)" class="translation-status-pill">
+              <button v-if="getPaperTranslation(paper)" class="translation-status-pill" @click="openReader(paper, 'translation')">
                 <AppIcon name="translate" :size="11" />
-                <span>中文学术译本</span>
-              </div>
+                <span>阅读中文译文</span>
+              </button>
             </div>
           </Transition>
           <PaperAuthors :authors="paper.authors" v-model:expanded="expandedAuthors[paper.id]" />
@@ -306,6 +306,7 @@
             ></p>
           </Transition>
           <button class="text-action" @click="toggleAbstract(paper.id)">{{ expandedAbstracts[paper.id] ? '收起摘要' : '展开摘要' }}</button>
+          <button v-if="getPaperTranslation(paper)" class="text-action" @click="paperLangState[getPaperKey(paper)] = isChineseView(paper) ? 'en' : 'zh'">{{ isChineseView(paper) ? '查看原文摘要' : '查看摘要译文' }}</button>
         </div>
         <div class="paper-side-rail">
           <div class="paper-actions">
@@ -648,16 +649,21 @@
         </div>
       </div>
     </BaseDialog>
+    <PaperReader v-if="readingPaper" :key="readingPaper.id" :paper="readingPaper" :initial-tab="readerTab"
+      :summary="getPaperTranslation(readingPaper)" :translating="translatingIds.has(getPaperKey(readingPaper))"
+      @translate-summary="generateSummary(readingPaper)" @close="readingPaper = null" />
   </main>
 </template>
 
 <script setup>
 import JournalPaperForm from '../components/JournalPaperForm.vue'
 import PaperChatBox from '../components/PaperChatBox.vue'
+import PaperReader from '../components/PaperReader.vue'
+import { canTranslate } from '../services/paperReader'
 import PaperAuthors from '../components/PaperAuthors.vue'
 import { renderLatex } from '../utils/latex'
 import { renderMarkdown } from '../utils/markdown'
-import { paperLabel, paperSource, paperRead, paperReadLabel, extractAllArxivIds } from '../utils/papers'
+import { paperLabel, paperSource, paperReadLabel, extractAllArxivIds } from '../utils/papers'
 import FavoriteButton from '../components/FavoriteButton.vue'
 import SmartMothButton from '../components/SmartMothButton.vue'
 import SilentLizardButton from '../components/SilentLizardButton.vue'
@@ -1073,43 +1079,41 @@ function isChineseView(paper) {
   return Boolean(getPaperTranslation(paper))
 }
 
-function togglePaperLang(paper) {
-  const key = getPaperKey(paper)
-  const current = isChineseView(paper)
-  paperLangState.value[key] = current ? 'en' : 'zh'
+const readingPaper = ref(null)
+const readerTab = ref('original')
+function openReader(paper, tab) {
+  readerTab.value = tab
+  readingPaper.value = paper
 }
-
-async function handleTranslatePaper(paper, isRetranslate = false) {
+function handleTranslatePaper(paper, isRetranslate) {
+  openReader(paper, 'translation')
+  if (isRetranslate) generateSummary(paper)
+}
+async function generateSummary(paper) {
   const key = getPaperKey(paper)
-  if (translatingIds.value.has(key)) return
-  if (!isAiReady.value) {
-    notify('该文献尚未翻译。请先在「AI 科研助手」中配置大模型，即可一键翻译并与全组成员共享。', 'info')
-    return
-  }
+  if (translatingIds.value.has(key) || !canTranslate()) return
   translatingIds.value.add(key)
   try {
     const result = await translatePaperWithAi({
       title: paper.title,
       abstract: paper.abstract
     })
+    let shared = true
     try {
       await arxivApi.saveTranslation(paper.id, {
         title_zh: result.title,
         abstract_zh: result.abstract
       })
     } catch (saveErr) {
-      console.warn('同步共享翻译到后端失败:', saveErr)
+      shared = false
+      notify(saveErr.message || '同步失败，本次摘要译文可在此浏览器阅读', 'error')
     }
     paper.title_zh = result.title
     paper.abstract_zh = result.abstract
     savePaperTranslation(key, result)
     paperTranslations.value[key] = result
     paperLangState.value[key] = 'zh'
-    if (isRetranslate) {
-      notify('管理员已成功重新翻译，并更新全组共享译本！', 'success')
-    } else {
-      notify('文献已成功翻译，并同步为全组共享译本！', 'success')
-    }
+    if (shared) notify('摘要译文已保存', 'success')
   } catch (err) {
     notify(`翻译失败: ${err.message || '大模型请求异常'}`, 'error')
   } finally {
@@ -1118,22 +1122,7 @@ async function handleTranslatePaper(paper, isRetranslate = false) {
 }
 
 function handleDiscussWithAi(paper) {
-  if (!paper || !paper.arxiv_id) return
-  const rawId = paper.arxiv_id
-  const payload = {
-    arxivId: rawId,
-    title: paper.title || '',
-    authors: Array.isArray(paper.authors) ? paper.authors.join(', ') : (paper.authors || ''),
-    abstract: paper.abstract || ''
-  }
-  try {
-    sessionStorage.setItem('labhub_pending_discuss_paper', JSON.stringify(payload))
-    sessionStorage.setItem('laborbit_pending_discuss_paper', JSON.stringify(payload))
-  } catch (_) {}
-  router.push({
-    path: '/assistant',
-    query: { tab: 'arxiv', paperId: rawId, discussArxiv: rawId }
-  })
+  openReader(paper, 'ai')
 }
 
 onMounted(() => {

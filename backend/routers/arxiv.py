@@ -7,7 +7,6 @@ from sqlalchemy import exists
 from ..database import get_db
 from ..models import ArxivPaper, PaperReadMark, PaperComment, User, RecommendationAudience, RecommendationRecipient, LibraryPaper, LibraryRecommendationSource
 from ..schemas import (
-    ArxivPaperOut,
     ArxivPreviewRequest,
     ArxivPreviewResponse,
     ArxivRecommendCreate, RecommendationVisibility,
@@ -22,8 +21,10 @@ from ..services.recommendation_access import public_recommendation, visible_reco
 from ..services.arxiv_service import canonical_id
 from ..services.arxiv_service import extract_arxiv_id, fetch_arxiv_metadata
 from ..services.paper_service import doi_id, fetch_journal_metadata
+from .paper_translations import PaperTranslation, TranslatedPaperOut as ArxivPaperOut, router as translation_router
 
 router = APIRouter(prefix="/api/arxiv", tags=["arXiv"])
+router.include_router(translation_router)
 
 
 @router.post("/preview", response_model=ArxivPreviewResponse)
@@ -245,6 +246,7 @@ def delete_paper(
     source = db.query(LibraryRecommendationSource).filter_by(recommendation_id=paper.id).first()
     if source:
         source.recommendation_id = None
+    db.query(PaperTranslation).filter_by(paper_id=paper.id).delete()
     db.delete(paper)
     db.commit()
     return {"message": "删除成功"}
@@ -376,7 +378,10 @@ def _format_paper_out(paper: ArxivPaper, current_user_id: int, db: Session) -> A
         for c in (paper.comments or [])
     ]
 
+    translation = db.get(PaperTranslation, paper.id)
     return ArxivPaperOut(
+        title_zh=translation.title_zh if translation else '',
+        abstract_zh=translation.abstract_zh if translation else '',
         visibility='direct' if paper.audience else 'public',
         recipients=[r.user for r in paper.audience.recipients] if paper.audience else [],
         id=paper.id,
